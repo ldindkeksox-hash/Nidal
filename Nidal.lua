@@ -3174,10 +3174,22 @@ local function BuildReExecuteScript()
     GetEarnedBounty()
     local env = getgenv and getgenv()
     local lang = type(env) == "table" and (env.Language or env.language) or nil
+    -- Seconds to wait in the new server once everything is loaded, before relaunching.
+    -- Starting right after the hop made the menu/dashboard glitch, so wait for the game
+    -- data and the character first, then add this extra pause.
+    -- Change it with getgenv().NidalHopDelay = <seconds> before the loader line.
+    local hopDelay = math.floor(math.clamp(tonumber(type(env) == "table" and env.NidalHopDelay) or 8, 0, 60))
     local parts = {
         "repeat task.wait() until game:IsLoaded() and game.Players.LocalPlayer",
-        -- Short pause only: the main script already waits for DataLoaded by itself.
-        "task.wait(2)",
+        "local lp = game.Players.LocalPlayer",
+        -- Game data loaded (team chosen, stats ready), max 60 s.
+        "local t0 = os.clock()",
+        "repeat task.wait(0.25) until lp:FindFirstChild(\"DataLoaded\") or os.clock() - t0 > 60",
+        -- Character spawned with its root part, max 30 s more.
+        "t0 = os.clock()",
+        "repeat task.wait(0.25) until (lp.Character and lp.Character:FindFirstChild(\"HumanoidRootPart\")) or os.clock() - t0 > 30",
+        string.format("task.wait(%d)", hopDelay),
+        string.format("getgenv().NidalHopDelay = %d", hopDelay),
         "if getgenv then local env = getgenv(); if type(env) == \"table\" then env.AutoBountyMainLoaded = nil; env.AutoBountyMainReady = nil end end",
         "_G.RJR_HUB_autobounty_Loaded = nil"
     }
