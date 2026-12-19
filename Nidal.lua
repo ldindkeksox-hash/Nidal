@@ -1820,7 +1820,11 @@ local HUD = {}
 
 do
 local function SetupHUD()
-local RE_EXECUTE_URL = "https://raw.githubusercontent.com/ldindkeksox-hash/best-procjet/main/NidalAutoBountyV3.lua"
+-- Script reloaded after every server hop. It must be the same file as the loader:
+-- the old best-procjet copy no longer compiles, so the dashboard never came back.
+-- Set getgenv().NidalLoaderURL before the loader line to use another address.
+local RE_EXECUTE_URL = (getgenv and type(getgenv().NidalLoaderURL) == "string" and getgenv().NidalLoaderURL)
+    or "https://raw.githubusercontent.com/ldindkeksox-hash/Nidal/refs/heads/main/Nidal.lua"
 local SCRIPT_START_TICK = tick()
 local RunTimeCarry = tonumber(getgenv and getgenv().AutoBountyRunTime) or 0
 local BountyBase = nil
@@ -3171,8 +3175,9 @@ local function BuildReExecuteScript()
     local env = getgenv and getgenv()
     local lang = type(env) == "table" and (env.Language or env.language) or nil
     local parts = {
-        "repeat wait() until game:IsLoaded() and game.Players.LocalPlayer",
-        "task.wait(7)",
+        "repeat task.wait() until game:IsLoaded() and game.Players.LocalPlayer",
+        -- Short pause only: the main script already waits for DataLoaded by itself.
+        "task.wait(2)",
         "if getgenv then local env = getgenv(); if type(env) == \"table\" then env.AutoBountyMainLoaded = nil; env.AutoBountyMainReady = nil end end",
         "_G.RJR_HUB_autobounty_Loaded = nil"
     }
@@ -3181,7 +3186,9 @@ local function BuildReExecuteScript()
     end
     parts[#parts + 1] = string.format("getgenv().AutoBountyRunTime = %.0f", GetRunTime())
     parts[#parts + 1] = string.format("getgenv().AutoBountyEarned = %.0f", LastEarned)
-    parts[#parts + 1] = string.format('loadstring(game:HttpGet("%s"))()', RE_EXECUTE_URL)
+    -- Carry the address over, so a custom NidalLoaderURL survives every hop.
+    parts[#parts + 1] = string.format("getgenv().NidalLoaderURL = %q", RE_EXECUTE_URL)
+    parts[#parts + 1] = string.format('loadstring(game:HttpGet(%q))()', RE_EXECUTE_URL)
     return table.concat(parts, "\n") .. "\n"
 end
 
@@ -3410,6 +3417,9 @@ pcall(function()
             or teleportState == Enum.TeleportState.Started
             or teleportState == Enum.TeleportState.WaitingForServer
             or teleportState == Enum.TeleportState.InProgress then
+            -- Safety net: any teleport (not only our own hop) re-queues the script so the
+            -- dashboard comes back in the next server. Runs once per server.
+            pcall(HUD.QueueAutoReExecute)
             MarkHopTeleportStarted()
         elseif teleportState == Enum.TeleportState.Failed then
             RegisterHopFailure("Player.OnTeleport reported Failed")
