@@ -5048,6 +5048,12 @@ UI["AutoBounty"] = Tabs.Bounty:Toggle({
 })
 end
 
+-- Luau allows at most 200 local variables alive at once in one function, and the main
+-- chunk had reached that limit ("Out of local registers ... exceeded limit 200").
+-- Everything from here to the end (menu widgets, config, profiles) runs inside its own
+-- function, so its locals get a fresh budget. Locals declared above stay reachable.
+local function BuildInterfaceAndConfig()
+
 local WeaponSkillKeys = {
     Melee      = { "Z", "X", "C" },
     Sword      = { "Z", "X" },
@@ -6377,6 +6383,8 @@ else
     StartNamedProfileAutoLoad()
 end
 
+end -- BuildInterfaceAndConfig
+BuildInterfaceAndConfig()
 
 if getgenv then getgenv().AutoBountyMainReady = true end
 
